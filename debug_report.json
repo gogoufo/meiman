@@ -1,0 +1,79 @@
+{
+  "goal": "定位 OCR crash root cause（不做 recovery/retry/preprocess 优化）",
+  "runtime_environment": {
+    "os": "Linux-6.17.0-22-generic-x86_64-with-glibc2.39",
+    "gpu_runtime_status": {
+      "nvidia_smi": "failed",
+      "message": "NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver."
+    },
+    "cuda_toolkit": {
+      "nvcc_version": "release 12.0, V12.0.140"
+    },
+    "ocr_frameworks": {
+      "venv_py312": {
+        "python": "3.12.3",
+        "paddle": "3.3.1",
+        "paddle_compiled_with_cuda": false,
+        "paddleocr": "3.5.0"
+      },
+      "venv310_py310": {
+        "python": "3.10.20",
+        "paddle": "2.5.2",
+        "paddle_compiled_with_cuda": true,
+        "paddleocr": "2.6.1.3"
+      }
+    },
+    "model_loading_mode": {
+      "api": "PaddleOCR(use_gpu=False, lang='en', use_angle_cls=True)",
+      "det_model_dir": "/home/gogo/.paddleocr/whl/det/en/en_PP-OCRv3_det_infer",
+      "rec_model_dir": "/home/gogo/.paddleocr/whl/rec/en/en_PP-OCRv3_rec_infer",
+      "cls_model_dir": "/home/gogo/.paddleocr/whl/cls/ch_ppocr_mobile_v2.0_cls_infer"
+    }
+  },
+  "crash_reproduction": {
+    "image": "/home/gogo/manhua_agent/inputtu/274/Fansadox collection 279 - Dark Vengeance 2 - Gangland_page_012.jpg",
+    "process_return_code": -11,
+    "stdout_excerpt": "[2026/05/06 20:01:53] ppocr DEBUG: Namespace(...)",
+    "stderr_full": "W0506 20:01:52.842828 210638 init.cc:176] Compiled with WITH_GPU, but no GPU found in runtime.\\n/home/gogo/manhua_agent/.venv310/lib/python3.10/site-packages/paddle/fluid/framework.py:549: UserWarning: You are using GPU version Paddle, but your CUDA device is not set properly. CPU device will be used by default.\\nterminate called after throwing an instance of 'phi::enforce::EnforceNotMet'\\n  what():  (External) CUDA error(304), OS call failed or operation not supported on this OS.\\n  [Hint: 'cudaErrorOperatingSystem'. This error indicates that an OS call failed. ] (at ../paddle/phi/backends/gpu/cuda/cuda_info.cc:67)"
+  },
+  "exception_stack_trace_full": {
+    "cpp_traceback": [
+      "paddle_infer::Predictor::Predictor(paddle::AnalysisConfig const&)",
+      "std::unique_ptr<paddle::PaddlePredictor, std::default_delete<paddle::PaddlePredictor> > paddle::CreatePaddlePredictor<paddle::AnalysisConfig, (paddle::PaddleEngineKind)2>(paddle::AnalysisConfig const&)",
+      "paddle::AnalysisPredictor::Init(std::shared_ptr<paddle::framework::Scope> const&, std::shared_ptr<paddle::framework::ProgramDesc> const&)",
+      "paddle::AnalysisPredictor::PrepareProgram(std::shared_ptr<paddle::framework::ProgramDesc> const&)",
+      "paddle::AnalysisPredictor::OptimizeInferenceProgram()",
+      "paddle::inference::analysis::Analyzer::RunAnalysis(paddle::inference::analysis::Argument*)",
+      "paddle::inference::analysis::IrGraphBuildPass::RunImpl(paddle::inference::analysis::Argument*)",
+      "paddle::framework::Executor::~Executor()"
+    ],
+    "fatal_summary": "FatalError: `Segmentation fault` is detected by the operating system. [SignalInfo: SIGSEGV]",
+    "python_traceback": "无 Python 级 traceback（native/C++ 层直接崩溃）"
+  },
+  "crash_stage_analysis": {
+    "stage": "model init / predictor creation stage",
+    "evidence": [
+      "崩溃栈位于 Predictor/AnalysisPredictor 初始化与图优化阶段",
+      "未出现 dt_boxes/cls/rec 推理日志（说明尚未进入正常 inference 处理）"
+    ]
+  },
+  "classification": {
+    "primary": "CUDA / GPU issue",
+    "secondary": "segmentation fault",
+    "category_map": {
+      "import_dependency_issue": false,
+      "cuda_gpu_issue": true,
+      "memory_issue": false,
+      "segmentation_fault": true,
+      "unknown_runtime_error": false
+    },
+    "reason": "Paddle 为 GPU 编译版本，但运行环境无可用驱动/设备，触发 cudaErrorOperatingSystem(304) 后进入 SIGSEGV。"
+  },
+  "valid_image_smoke_test": {
+    "requirement": "至少成功跑通 1 张 valid image",
+    "status": "passed",
+    "image": "/home/gogo/manhua_agent/inputtu/274/Fansadox collection 275 - Starlet Tryout_page_10.jpg",
+    "evidence": "单独脚本执行成功，日志包含 stage:model_init_done 与 stage:inference_done。"
+  },
+  "conclusion": "当前 100% exception_crash 的核心根因是 GPU 编译版 Paddle 在无有效 GPU runtime 的环境中触发 CUDA 304，属于运行时环境/依赖兼容问题，不是 bubble/pipeline 逻辑问题。"
+}

@@ -1,0 +1,2 @@
+source /home/gogo/manhua_agent/.venv310/bin/activate
+python /home/gogo/manhua_agent/3.0识别擦字翻译json输出.py

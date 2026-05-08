@@ -1,0 +1,64 @@
+这是我对你这个项目的“整体评估 + 项目说明”（基于当前代码状态）。
+
+项目定位
+这是一个漫画自动汉化流水线项目，核心目标是：
+
+输入漫画页图片（或 PDF 先炸图）
+OCR 识别英文对白
+按气泡聚类并裁剪翻译区域
+调用本地 Qwen 接口翻译
+擦字并把中文写回
+输出最终图片 + JSON + 评测报告
+当前代码是“老脚本 + 新模块化流水线并存”的状态，新流水线已经是主干。
+
+当前主流程（建议使用）
+1) 单页入口
+main_pipeline.py
+流程：OCR -> 气泡分组 -> 翻译 -> 擦除 -> 写回 -> 保存
+错误分阶段封装为 PagePipelineError(stage, message)，便于批量统计失败阶段
+2) 批量入口
+batch_pipeline.py
+递归处理目录下图片，输出：
+images/ 最终图
+json/ 结构化结果
+logs/ 日志
+failures/ 失败页和错误信息
+summary.json 批次摘要
+3) 评估入口
+evaluation_runner.py
+以数据集维度汇总稳定性指标，输出 evaluation_report.json
+核心模块职责
+core/ocr_engine.py
+OCR 引擎封装，当前主用 PaddleOCR（CPU），并做文本归一化、框合并。
+core/bubble_detector.py
+文本行到“气泡组”的几何启发式聚类，含风险统计（split/over-merge）。
+pipeline/qwen_translate_erase.py
+对接本地 Qwen HTTP API，做 VL 识别翻译、纯文本翻译、擦除逻辑。
+core/renderer.py + pipeline/layout_engine.py
+中文排版写回，包含字号、换行、填充率、可读性与页级基线收敛。
+pipeline/bbox_inpaint_filter.py
+决策三元组：should_inpaint / should_translate / should_render_text，并派生 render_policy。
+你这个项目当前状态（重点）
+你前面要求“本项目不想再用 CTD”，现在代码已反映为：
+
+CLI 层面会把 CTD 相关参数回退到 Paddle
+评测层面固定 Paddle-only
+detector 工厂里 CTD/hybrid 已硬禁用
+也就是说，当前项目运行语义是 Paddle-only，CTD 保留在代码里但不作为本项目有效路径。
+
+工程优点
+流程分层清楚：入口、引擎、策略、渲染分离，便于定位问题
+批量可观测性不错：summary.json / evaluation_report.json / failures/*.error.txt
+对中文排版有专门优化：不仅写字，还做 layout 与日志化 debug
+兼容历史资产：老脚本仍可跑，降低迁移风险
+主要风险/短板（客观）
+缺统一 README / 文档入口：新同学上手成本高
+依赖隐式且环境耦合：如本地 Qwen 服务（127.0.0.1:1234）是硬依赖
+配置分散在代码常量：很多参数还没系统化（env/config 文件）
+自动化测试薄弱：有回归脚本，但缺标准单测与 CI 验证闭环
+目录历史包袱较重：老脚本与新流水线共存，容易误用入口
+一句话结论
+这是一个已经能稳定产出结果的工程化漫画汉化流水线，主链路可用；
+但如果要长期维护或交接，下一步最值得做的是：文档化 + 配置集中化 + 测试标准化。
+
+如果你愿意，我下一步可以直接给你落一版 README.md（包含安装、运行、目录说明、常见故障排查、推荐命令），按你现在的 Paddle-only 状态写成可交接版本。

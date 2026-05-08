@@ -1,0 +1,38 @@
+一、你要把文件放哪里
+场景 A：你手里是 PDF（最常见）
+把 PDF 放到：input/
+运行炸图脚本：boom0.2.py
+炸图后会在：inputtu/<漫画名>_input/ 生成每页 jpg
+场景 B：你已经是图片集（jpg/png/webp）
+直接把图片目录放到任意位置（建议放 datasets/ 下一个子目录）
+后续直接跑 batch_pipeline.py
+二、执行整本汉化（主流程）
+在项目根目录执行：
+
+python batch_pipeline.py inputtu --out ./outputtu --detector paddle --text-region-detector paddle
+如果你是从 datasets/ 跑：
+
+python batch_pipeline.py datasets --out ./outputtu --detector paddle --text-region-detector paddle
+三、结果在哪里看
+以 --out ./outputtu 为例：
+
+成图：outputtu/images/
+每页结构化 JSON：outputtu/json/
+失败页和错误：outputtu/failures/
+批次摘要：outputtu/summary.json
+运行日志：outputtu/logs/
+四、最后合成 PDF（可选）
+如果你要把汉化图片再打包成 PDF：
+
+python fixtu.py
+它会从 outputtu/ 读图并把 PDF 输出到 output_pdf/。
+
+五、一条“完整闭环”命令顺序（PDF 输入）
+放 PDF 到 input/
+python boom0.2.py
+python batch_pipeline.py inputtu --out ./outputtu --detector paddle --text-region-detector paddle
+（可选）python fixtu.py
+六、最常见卡点（你可以先检查）
+本地 Qwen 服务是否已启动（代码里固定调 http://127.0.0.1:1234/v1/chat/completions）
+字体是否可用（系统里 Noto/文泉驿）
+用同一个 Python 环境执行（你之前是 .venv310）
